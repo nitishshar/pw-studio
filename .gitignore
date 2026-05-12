@@ -1,0 +1,51 @@
+# ── Node ──────────────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Environment / secrets ──────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── pw-studio runtime data ────────────────────────────────────────────────────
+# Keep generated feature/step files (they're the output you want to commit)
+# but ignore raw codegen output and temp run files
+backend/data/*.codegen.ts
+backend/data/run-*.cjs
+backend/data/run-*.json
+backend-python/data/*.codegen.ts
+backend-python/data/run-*.cjs
+backend-python/data/run-*.json
+
+# Ignore the flows metadata (machine-specific state) — optional, remove
+# the next line if you want to track flows across machines
+backend/data/flows.json
+backend-python/data/flows.json
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# ── Frontend build output ─────────────────────────────────────────────────────
+frontend/dist/
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Editors ───────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.suo
+*.swp
+*.swo

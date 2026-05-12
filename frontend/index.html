@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>pw-studio — Test Recorder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Fraunces:ital,wght@0,300;0,700;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f0f11;
+    --ink2: #3a3a44;
+    --ink3: #7a7a8a;
+    --bg: #f5f4f0;
+    --surface: #faf9f6;
+    --surface2: #eceae4;
+    --border: #d8d6ce;
+    --accent: #2d5be3;
+    --accent-dim: #dce6ff;
+    --green: #1a7a4a;
+    --green-dim: #d4f0e0;
+    --red: #c0392b;
+    --red-dim: #fde8e6;
+    --amber: #a05c00;
+    --amber-dim: #fdf0d4;
+    --recording: #c0392b;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Instrument Sans', sans-serif;
+    --display: 'Fraunces', serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ─── Layout ─────────────────────────────────────────────────────────────── */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--ink);
+    color: #f5f4f0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .logo {
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .logo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #2d5be3;
+    flex-shrink: 0;
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: rgba(255,255,255,0.35);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  .sidebar-section {
+    padding: 12px 12px 8px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+  }
+
+  .flow-list { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+
+  .flow-item {
+    padding: 10px 20px;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    transition: all 0.12s;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .flow-item:hover { background: rgba(255,255,255,0.05); }
+  .flow-item.active { background: rgba(45,91,227,0.15); border-left-color: #2d5be3; }
+
+  .flow-item-icon { font-size: 14px; margin-top: 1px; flex-shrink: 0; }
+
+  .flow-item-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(255,255,255,0.85);
+    line-height: 1.3;
+    word-break: break-word;
+  }
+
+  .flow-item-meta {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: rgba(255,255,255,0.3);
+    margin-top: 2px;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 5px;
+  }
+
+  .status-dot.ready { background: #1a7a4a; }
+  .status-dot.recording { background: #c0392b; animation: pulse 1s infinite; }
+  .status-dot.converting { background: #a05c00; animation: pulse 1s infinite; }
+  .status-dot.failed { background: #c0392b; }
+  .status-dot.empty { background: rgba(255,255,255,0.2); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .sidebar-actions {
+    padding: 12px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* ─── Main ───────────────────────────────────────────────────────────────── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  .topbar {
+    height: 56px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .topbar-title {
+    font-family: var(--display);
+    font-size: 17px;
+    font-weight: 300;
+    color: var(--ink);
+    flex: 1;
+  }
+
+  .topbar-status {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 100px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .topbar-status.idle { background: var(--surface2); color: var(--ink3); }
+  .topbar-status.recording { background: var(--red-dim); color: var(--red); }
+  .topbar-status.running { background: var(--accent-dim); color: var(--accent); }
+  .topbar-status.converting { background: var(--amber-dim); color: var(--amber); }
+
+  .content { flex: 1; overflow-y: auto; padding: 24px; }
+
+  /* ─── Cards ──────────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+
+  .card-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .card-title {
+    font-weight: 600;
+    font-size: 13px;
+    flex: 1;
+  }
+
+  .card-body { padding: 20px; }
+
+  /* ─── Buttons ────────────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.12s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: var(--surface2); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { background: #2450c8; }
+
+  .btn-danger {
+    background: var(--red);
+    color: #fff;
+    border-color: var(--red);
+  }
+  .btn-danger:hover { background: #a0301f; }
+
+  .btn-success {
+    background: var(--green);
+    color: #fff;
+    border-color: var(--green);
+  }
+  .btn-success:hover { background: #145c38; }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink2);
+    padding: 6px 10px;
+  }
+  .btn-ghost:hover { background: var(--surface2); }
+
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+
+  /* ─── Forms ──────────────────────────────────────────────────────────────── */
+  .form-group { margin-bottom: 16px; }
+  .form-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink2);
+    margin-bottom: 6px;
+    letter-spacing: 0.2px;
+  }
+
+  .form-input, .form-textarea, .form-select {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.12s;
+  }
+
+  .form-input:focus, .form-textarea:focus, .form-select:focus {
+    border-color: var(--accent);
+  }
+
+  .form-textarea {
+    resize: vertical;
+    min-height: 80px;
+    font-family: var(--sans);
+  }
+
+  /* ─── Code blocks ────────────────────────────────────────────────────────── */
+  .code-editor {
+    background: #0f0f11;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .code-editor-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .code-editor-lang {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .code-editor-body {
+    padding: 16px;
+    overflow-x: auto;
+  }
+
+  .code-editor-body pre, .code-editor-body textarea {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    color: #e8e6df;
+    background: transparent;
+    border: none;
+    outline: none;
+    width: 100%;
+    resize: none;
+    min-height: 200px;
+    white-space: pre;
+  }
+
+  /* ─── Terminal log ───────────────────────────────────────────────────────── */
+  .terminal {
+    background: #0f0f11;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.08);
+    overflow: hidden;
+  }
+
+  .terminal-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 1px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .terminal-body {
+    padding: 12px 16px;
+    max-height: 280px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.8;
+    color: #8ecf8e;
+  }
+
+  .terminal-line { word-break: break-all; }
+  .terminal-line.err { color: #f08080; }
+  .terminal-line.info { color: rgba(255,255,255,0.4); }
+  .terminal-line.sys { color: #7aa8f0; }
+
+  /* ─── Tabs ───────────────────────────────────────────────────────────────── */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tab {
+    padding: 9px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    color: var(--ink3);
+    margin-bottom: -1px;
+    transition: all 0.12s;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ─── Flow detail panels ─────────────────────────────────────────────────── */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 400px;
+    text-align: center;
+    color: var(--ink3);
+    gap: 12px;
+  }
+
+  .empty-icon { font-size: 48px; }
+  .empty-title { font-family: var(--display); font-size: 24px; font-weight: 300; color: var(--ink2); }
+  .empty-sub { font-size: 13px; max-width: 300px; line-height: 1.6; }
+
+  /* ─── Badge ──────────────────────────────────────────────────────────────── */
+  .badge {
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: var(--mono);
+    letter-spacing: 0.5px;
+  }
+  .badge-green { background: var(--green-dim); color: var(--green); }
+  .badge-red { background: var(--red-dim); color: var(--red); }
+  .badge-amber { background: var(--amber-dim); color: var(--amber); }
+  .badge-blue { background: var(--accent-dim); color: var(--accent); }
+  .badge-gray { background: var(--surface2); color: var(--ink3); }
+
+  /* ─── Grid ───────────────────────────────────────────────────────────────── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .flex-row { display: flex; align-items: center; gap: 10px; }
+  .flex-grow { flex: 1; }
+
+  /* ─── Run results ────────────────────────────────────────────────────────── */
+  .scenario-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .scenario-row.pass { border-left: 3px solid var(--green); }
+  .scenario-row.fail { border-left: 3px solid var(--red); }
+  .scenario-row.pending { border-left: 3px solid var(--amber); }
+
+  /* ─── Modal ──────────────────────────────────────────────────────────────── */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,15,17,0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    width: 520px;
+    max-width: 90vw;
+    box-shadow: 0 24px 48px rgba(0,0,0,0.15);
+  }
+
+  .modal-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-title {
+    font-family: var(--display);
+    font-size: 18px;
+    font-weight: 300;
+  }
+
+  .modal-body { padding: 20px 24px; }
+  .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  /* ─── Checkbox list ──────────────────────────────────────────────────────── */
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .check-item:hover { background: var(--surface2); }
+  .check-item input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .check-item-label { font-size: 13px; flex: 1; }
+  .check-item-meta { font-family: var(--mono); font-size: 10px; color: var(--ink3); }
+
+  /* ─── Scrollbars ─────────────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-dot"></div>
+        pw-studio
+      </div>
+      <div class="logo-sub">TEST RECORDER + RUNNER</div>
+    </div>
+
+    <div class="sidebar-section">Flows</div>
+    <div class="flow-list" id="flowList">
+      <div style="padding:16px 20px;font-size:12px;color:rgba(255,255,255,0.25)">No flows yet</div>
+    </div>
+
+    <div class="sidebar-actions">
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="openNewRecordingModal()">
+        ⬤ &nbsp;New recording
+      </button>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbarTitle">pw-studio</div>
+      <div class="topbar-status idle" id="topbarStatus">
+        <span id="statusDot" style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block"></span>
+        <span id="statusText">Idle</span>
+      </div>
+      <button class="btn btn-sm" id="runAllBtn" onclick="openRunModal()" disabled>▶ Run tests</button>
+    </div>
+
+    <div class="content" id="mainContent">
+      <div class="empty-state">
+        <div class="empty-icon">⬤</div>
+        <div class="empty-title">No flow selected</div>
+        <div class="empty-sub">Create a new recording or select a flow from the sidebar to get started.</div>
+        <button class="btn btn-primary" onclick="openNewRecordingModal()">Start recording</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- New Recording Modal -->
+<div class="modal-backdrop" id="newRecordingModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">New recording</div>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('newRecordingModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Flow name *</label>
+        <input type="text" class="form-input" id="newFlowName" placeholder="e.g. User checkout flow" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Application URL</label>
+        <input type="text" class="form-input" id="newFlowUrl" value="http://localhost:4200" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">What does this flow test? <span style="color:var(--ink3)">(helps Claude generate better steps)</span></label>
+        <textarea class="form-textarea" id="newFlowContext" placeholder="e.g. A multi-step checkout form. Selecting a product type collapses the standard fields and shows specialist options. Clicking Next validates the current step..."></textarea>
+      </div>
+      <div style="padding:12px;background:var(--amber-dim);border-radius:8px;font-size:12px;color:var(--amber);line-height:1.6">
+        ⚡ Clicking Start will open a browser window. Perform the flow you want to test, then come back here and click Stop. Claude will convert it automatically.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('newRecordingModal')">Cancel</button>
+      <button class="btn btn-danger" onclick="startRecording()">⬤ Start recording</button>
+    </div>
+  </div>
+</div>
+
+<!-- Run Modal -->
+<div class="modal-backdrop" id="runModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Run tests</div>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('runModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--ink2);margin-bottom:14px">Select which flows to run, or run all.</p>
+      <div id="runFlowList"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('runModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="runSelected()">▶ Run selected</button>
+      <button class="btn btn-success" onclick="runAll()">▶▶ Run all</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ──────────────────────────────────────────────────────────────────
+const API = 'http://localhost:3333/api';
+let ws;
+let flows = [];
+let selectedFlowId = null;
+let isRecording = false;
+let isRunning = false;
+let activeTab = 'feature';
+let termLines = [];
+
+// ─── WebSocket ───────────────────────────────────────────────────────────────
+function connectWs() {
+  ws = new WebSocket('ws://localhost:3333/ws');
+
+  ws.onopen = () => log('sys', 'Connected to pw-studio server');
+
+  ws.onmessage = (e) => {
+    const { event, data } = JSON.parse(e.data);
+
+    if (event === 'recording:started') {
+      isRecording = true;
+      setStatus('recording', '⬤ Recording');
+      log('sys', `Recording started: ${data.flowName}`);
+    }
+    if (event === 'recording:log') log('info', data.msg);
+    if (event === 'recording:output') log('info', data.chunk);
+    if (event === 'recording:processing') {
+      log('sys', 'Processing recording...');
+    }
+    if (event === 'recording:converting') {
+      setStatus('converting', '⟳ Converting');
+      log('sys', data.message);
+    }
+    if (event === 'recording:done') {
+      isRecording = false;
+      setStatus('idle', 'Idle');
+      log('sys', `Done: ${data.summary}`);
+      loadFlows().then(() => selectFlow(data.id));
+    }
+    if (event === 'recording:error') {
+      isRecording = false;
+      setStatus('idle', 'Idle');
+      log('err', 'Error: ' + data.error);
+    }
+    if (event === 'run:started') {
+      isRunning = true;
+      setStatus('running', '▶ Running');
+      log('sys', `Running ${data.flows.length} flow(s)...`);
+    }
+    if (event === 'run:output') log('', data.chunk);
+    if (event === 'run:done') {
+      isRunning = false;
+      setStatus('idle', 'Idle');
+      log('sys', `Run finished — exit code ${data.exitCode}`);
+      loadFlows();
+      if (selectedFlowId) renderRunResults(data.results);
+    }
+    if (event === 'run:stopped') {
+      isRunning = false;
+      setStatus('idle', 'Idle');
+    }
+  };
+
+  ws.onclose = () => setTimeout(connectWs, 2000);
+}
+
+function log(type, msg) {
+  if (!msg.trim()) return;
+  termLines.push({ type, text: msg.trim() });
+  if (termLines.length > 200) termLines.shift();
+  const tb = document.getElementById('terminalBody');
+  if (tb) {
+    const line = document.createElement('div');
+    line.className = 'terminal-line' + (type === 'err' ? ' err' : type === 'sys' ? ' sys' : type === 'info' ? ' info' : '');
+    line.textContent = msg.trim();
+    tb.appendChild(line);
+    tb.scrollTop = tb.scrollHeight;
+  }
+}
+
+// ─── Status ──────────────────────────────────────────────────────────────────
+function setStatus(type, text) {
+  const el = document.getElementById('topbarStatus');
+  el.className = 'topbar-status ' + type;
+  document.getElementById('statusText').textContent = text;
+}
+
+// ─── Flows API ───────────────────────────────────────────────────────────────
+async function loadFlows() {
+  const res = await fetch(`${API}/flows`);
+  flows = await res.json();
+  renderSidebar();
+  document.getElementById('runAllBtn').disabled = flows.filter(f => f.status === 'ready').length === 0;
+  return flows;
+}
+
+async function fetchFlow(id) {
+  const res = await fetch(`${API}/flows/${id}`);
+  return res.json();
+}
+
+// ─── Sidebar ─────────────────────────────────────────────────────────────────
+function renderSidebar() {
+  const el = document.getElementById('flowList');
+  if (flows.length === 0) {
+    el.innerHTML = '<div style="padding:16px 20px;font-size:12px;color:rgba(255,255,255,0.25)">No flows yet</div>';
+    return;
+  }
+
+  el.innerHTML = flows.map(f => {
+    const icon = f.status === 'ready' ? (f.lastRunStatus === 'passed' ? '✓' : f.lastRunStatus === 'failed' ? '✗' : '◆') : '○';
+    const dotClass = f.status === 'ready' ? (f.lastRunStatus === 'passed' ? 'ready' : f.lastRunStatus === 'failed' ? 'failed' : 'ready') : f.status;
+    const age = f.createdAt ? timeSince(new Date(f.createdAt)) : '';
+    return `
+    <div class="flow-item ${selectedFlowId === f.id ? 'active' : ''}" onclick="selectFlow('${f.id}')">
+      <div class="status-dot ${dotClass}"></div>
+      <div>
+        <div class="flow-item-name">${esc(f.flowName)}</div>
+        <div class="flow-item-meta">${age}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── Select flow ──────────────────────────────────────────────────────────────
+async function selectFlow(id) {
+  selectedFlowId = id;
+  renderSidebar();
+  document.getElementById('topbarTitle').textContent = flows.find(f => f.id === id)?.flowName || '';
+
+  const flow = await fetchFlow(id);
+  renderFlowDetail(flow);
+}
+
+function renderFlowDetail(flow) {
+  const lastRun = flow.lastRunAt ? new Date(flow.lastRunAt).toLocaleString() : 'Never';
+  const badgeClass = flow.lastRunStatus === 'passed' ? 'badge-green' : flow.lastRunStatus === 'failed' ? 'badge-red' : 'badge-gray';
+  const badgeText = flow.lastRunStatus || 'not run';
+
+  document.getElementById('mainContent').innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Flow details</div>
+        <span class="badge ${badgeClass}">${badgeText}</span>
+        <button class="btn btn-sm" onclick="openRunSingle('${flow.id}')">▶ Run</button>
+        <button class="btn btn-sm" onclick="reconvert('${flow.id}')">⟳ Re-convert</button>
+        <button class="btn btn-sm btn-ghost" onclick="deleteFlow('${flow.id}')" style="color:var(--red)">✕ Delete</button>
+      </div>
+      <div class="card-body">
+        <div class="grid-2" style="margin-bottom:16px">
+          <div>
+            <div class="form-label">Flow name</div>
+            <div style="font-size:15px;font-weight:600">${esc(flow.flowName)}</div>
+          </div>
+          <div>
+            <div class="form-label">App URL</div>
+            <div style="font-family:var(--mono);font-size:12px;color:var(--ink2)">${esc(flow.appUrl || '')}</div>
+          </div>
+        </div>
+        ${flow.summary ? `<div style="padding:12px;background:var(--accent-dim);border-radius:8px;font-size:13px;color:var(--accent);line-height:1.6;margin-bottom:16px">${esc(flow.summary)}</div>` : ''}
+        <div class="form-label" style="margin-bottom:4px">Last run</div>
+        <div style="font-size:13px;color:var(--ink2)">${lastRun}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Generated files</div>
+        <button class="btn btn-sm btn-primary" onclick="saveEdits('${flow.id}')">Save changes</button>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="tabs" style="padding:0 20px">
+          <div class="tab active" onclick="switchTab(this,'feature')">Feature file</div>
+          <div class="tab" onclick="switchTab(this,'steps')">Step definitions</div>
+          <div class="tab" onclick="switchTab(this,'shared')">Shared steps</div>
+          <div class="tab" onclick="switchTab(this,'log')">Live log</div>
+        </div>
+        <div style="padding:20px">
+          <div id="tab-feature">
+            <div class="code-editor">
+              <div class="code-editor-header">
+                <span class="code-editor-lang">gherkin · .feature</span>
+                <button class="btn btn-ghost btn-sm" style="color:rgba(255,255,255,0.4)" onclick="copyCode('featureCode')">Copy</button>
+              </div>
+              <div class="code-editor-body">
+                <textarea id="featureCode" rows="22" spellcheck="false">${esc(flow.feature || '')}</textarea>
+              </div>
+            </div>
+          </div>
+          <div id="tab-steps" style="display:none">
+            <div class="code-editor">
+              <div class="code-editor-header">
+                <span class="code-editor-lang">typescript · .steps.ts</span>
+                <button class="btn btn-ghost btn-sm" style="color:rgba(255,255,255,0.4)" onclick="copyCode('stepsCode')">Copy</button>
+              </div>
+              <div class="code-editor-body">
+                <textarea id="stepsCode" rows="22" spellcheck="false">${esc(flow.steps || '')}</textarea>
+              </div>
+            </div>
+          </div>
+          <div id="tab-shared" style="display:none">
+            <div class="code-editor">
+              <div class="code-editor-header">
+                <span class="code-editor-lang">typescript · shared-steps.ts</span>
+                <button class="btn btn-ghost btn-sm" style="color:rgba(255,255,255,0.4)" onclick="copyCode('sharedCode')">Copy</button>
+              </div>
+              <div class="code-editor-body">
+                <textarea id="sharedCode" rows="22" spellcheck="false">${esc(flow.sharedSteps || '')}</textarea>
+              </div>
+            </div>
+          </div>
+          <div id="tab-log" style="display:none">
+            <div class="terminal">
+              <div class="terminal-header">
+                <span>LIVE LOG</span>
+                <button class="btn btn-ghost btn-sm" style="color:rgba(255,255,255,0.3);padding:2px 8px" onclick="clearLog()">Clear</button>
+              </div>
+              <div class="terminal-body" id="terminalBody">
+                ${termLines.map(l => `<div class="terminal-line${l.type === 'err' ? ' err' : l.type === 'sys' ? ' sys' : l.type === 'info' ? ' info' : ''}">${esc(l.text)}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="runResultsCard" style="display:none">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Last run results</div></div>
+        <div class="card-body" id="runResultsBody"></div>
+      </div>
+    </div>
+  `;
+}
+
+function switchTab(el, name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ['feature','steps','shared','log'].forEach(t => {
+    const div = document.getElementById('tab-' + t);
+    if (div) div.style.display = t === name ? 'block' : 'none';
+  });
+  activeTab = name;
+}
+
+function copyCode(id) {
+  const ta = document.getElementById(id);
+  if (ta) navigator.clipboard.writeText(ta.value);
+}
+
+function clearLog() {
+  termLines = [];
+  const tb = document.getElementById('terminalBody');
+  if (tb) tb.innerHTML = '';
+}
+
+async function saveEdits(id) {
+  const feature = document.getElementById('featureCode')?.value || '';
+  const steps = document.getElementById('stepsCode')?.value || '';
+  const sharedSteps = document.getElementById('sharedCode')?.value || '';
+  await fetch(`${API}/flows/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feature, steps, sharedSteps }),
+  });
+  log('sys', 'Changes saved');
+}
+
+// ─── Recording ───────────────────────────────────────────────────────────────
+function openNewRecordingModal() {
+  document.getElementById('newRecordingModal').classList.add('open');
+}
+
+async function startRecording() {
+  const flowName = document.getElementById('newFlowName').value.trim();
+  const appUrl = document.getElementById('newFlowUrl').value.trim();
+  const appContext = document.getElementById('newFlowContext').value.trim();
+
+  if (!flowName) {
+    alert('Please enter a flow name');
+    return;
+  }
+
+  closeModal('newRecordingModal');
+
+  const res = await fetch(`${API}/recording/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flowName, appUrl, appContext }),
+  });
+  const data = await res.json();
+
+  if (!res.ok) { alert(data.error); return; }
+
+  // Show recording banner in topbar
+  document.getElementById('topbarTitle').innerHTML = `
+    <span style="color:var(--red);font-family:var(--mono);font-size:13px">⬤ Recording: ${esc(flowName)}</span>
+    <button class="btn btn-sm btn-danger" onclick="stopRecording()" style="margin-left:16px">■ Stop recording</button>
+  `;
+
+  await loadFlows();
+  selectFlow(data.id || flows[0]?.id);
+}
+
+async function stopRecording() {
+  const res = await fetch(`${API}/recording/stop`, { method: 'POST' });
+  document.getElementById('topbarTitle').textContent = 'pw-studio';
+  if (!res.ok) {
+    const d = await res.json();
+    log('err', d.error);
+  }
+}
+
+// ─── Run ─────────────────────────────────────────────────────────────────────
+function openRunModal() {
+  const ready = flows.filter(f => f.status === 'ready');
+  document.getElementById('runFlowList').innerHTML = ready.map(f => `
+    <label class="check-item">
+      <input type="checkbox" value="${f.id}" checked />
+      <div class="check-item-label">${esc(f.flowName)}</div>
+      <span class="check-item-meta">${f.lastRunStatus ? f.lastRunStatus : 'not run'}</span>
+    </label>
+  `).join('');
+  document.getElementById('runModal').classList.add('open');
+}
+
+function openRunSingle(id) {
+  runFlowIds([id]);
+}
+
+function runSelected() {
+  const ids = [...document.querySelectorAll('#runFlowList input:checked')].map(i => i.value);
+  closeModal('runModal');
+  if (ids.length === 0) return;
+  runFlowIds(ids);
+}
+
+function runAll() {
+  closeModal('runModal');
+  runFlowIds([]);
+}
+
+async function runFlowIds(ids) {
+  const res = await fetch(`${API}/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flowIds: ids }),
+  });
+  if (!res.ok) {
+    const d = await res.json();
+    alert(d.error);
+  }
+  // Switch to log tab
+  const logTab = document.querySelector('.tab:last-child');
+  if (logTab) switchTab(logTab, 'log');
+}
+
+function renderRunResults(results) {
+  const card = document.getElementById('runResultsCard');
+  const body = document.getElementById('runResultsBody');
+  if (!card || !body || !results) return;
+  card.style.display = 'block';
+
+  let html = '';
+  results.forEach(feature => {
+    html += `<div style="font-weight:600;font-size:13px;margin-bottom:8px;margin-top:12px">${esc(feature.name)}</div>`;
+    feature.elements?.forEach(scenario => {
+      const allPassed = scenario.steps?.every(s => s.result?.status === 'passed');
+      const hasFailed = scenario.steps?.some(s => s.result?.status === 'failed');
+      const cls = allPassed ? 'pass' : hasFailed ? 'fail' : 'pending';
+      html += `<div class="scenario-row ${cls}">
+        <span>${cls === 'pass' ? '✓' : cls === 'fail' ? '✗' : '?'}</span>
+        <span>${esc(scenario.name)}</span>
+      </div>`;
+    });
+  });
+
+  body.innerHTML = html || '<div style="color:var(--ink3);font-size:13px">No results yet</div>';
+}
+
+// ─── Re-convert ───────────────────────────────────────────────────────────────
+async function reconvert(id) {
+  const ctx = prompt('Add any extra context to help Claude (or leave blank):') || '';
+  log('sys', 'Reconverting with Claude...');
+  const res = await fetch(`${API}/flows/${id}/reconvert`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ appContext: ctx }),
+  });
+  if (!res.ok) { log('err', (await res.json()).error); return; }
+  selectFlow(id);
+}
+
+// ─── Delete ───────────────────────────────────────────────────────────────────
+async function deleteFlow(id) {
+  if (!confirm('Delete this flow?')) return;
+  await fetch(`${API}/flows/${id}`, { method: 'DELETE' });
+  selectedFlowId = null;
+  document.getElementById('mainContent').innerHTML = `<div class="empty-state"><div class="empty-icon">⬤</div><div class="empty-title">Flow deleted</div></div>`;
+  loadFlows();
+}
+
+// ─── Modals ───────────────────────────────────────────────────────────────────
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+document.querySelectorAll('.modal-backdrop').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function timeSince(date) {
+  const s = Math.floor((new Date() - date) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s/60)}m ago`;
+  if (s < 86400) return `${Math.floor(s/3600)}h ago`;
+  return `${Math.floor(s/86400)}d ago`;
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+connectWs();
+loadFlows();
+</script>
+</body>
+</html>

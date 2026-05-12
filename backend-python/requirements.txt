@@ -1,0 +1,13 @@
+# pw-studio FastAPI backend dependencies
+# Install with: pip install -r requirements.txt
+
+# Web framework + ASGI server (includes uvicorn, websockets)
+fastapi[standard]>=0.115.0
+
+# LLM providers — only the one you use needs a valid API key
+anthropic>=0.40.0
+openai>=1.50.0
+google-generativeai>=0.8.0
+
+# Utilities
+python-dotenv>=1.0.0
